@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Monitor">
+  <meta name="theme-color" content="#007AFF">
+  <title>Personal Monitor</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="apple-touch-icon" href="/static/icon-192.svg">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- ── Views ────────────────────────────────────────────────── -->
+  <main>
+
+    <!-- Chat -->
+    <section id="view-chat" class="view active">
+      <header><h1>Claude</h1><button id="btn-clear-session" class="btn-icon" title="Clear chat">↺</button></header>
+      <div id="chat-messages" class="chat-messages">
+        <div class="welcome-card">
+          <div class="welcome-icon">🎙️</div>
+          <h2>Personal Activity Monitor</h2>
+          <ul>
+            <li>🗒️ "Add task: call the dentist tomorrow"</li>
+            <li>🔔 "Remind me to take meds at 8pm"</li>
+            <li>📝 "Note: great coffee shop on Oak St"</li>
+            <li>🎤 Tap the mic to speak, or type below</li>
+          </ul>
+        </div>
+      </div>
+      <div id="chat-transcript" class="transcript"></div>
+      <div class="chat-input-bar">
+        <button id="btn-mic" class="mic-btn" title="Hold to record">🎤</button>
+        <input id="chat-input" type="text" placeholder="Message Claude…" autocomplete="off">
+        <button id="btn-send" class="send-btn">⬆</button>
+      </div>
+    </section>
+
+    <!-- Tasks -->
+    <section id="view-tasks" class="view">
+      <header>
+        <h1>Tasks</h1>
+        <label class="toggle-label">
+          <input type="checkbox" id="show-completed"> Show done
+        </label>
+      </header>
+      <div id="tasks-list" class="item-list"></div>
+      <button class="fab" id="btn-add-task">＋</button>
+
+      <div id="modal-add-task" class="modal hidden">
+        <div class="modal-box">
+          <h2>New Task</h2>
+          <input id="new-task-title" type="text" placeholder="Task title" class="modal-input">
+          <textarea id="new-task-desc" placeholder="Details (optional)" class="modal-input" rows="2"></textarea>
+          <select id="new-task-priority" class="modal-input">
+            <option value="low">Low priority</option>
+            <option value="medium" selected>Medium priority</option>
+            <option value="high">High priority</option>
+          </select>
+          <input id="new-task-due" type="datetime-local" class="modal-input">
+          <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeModal('modal-add-task')">Cancel</button>
+            <button class="btn-primary" id="btn-save-task">Add Task</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Reminders -->
+    <section id="view-reminders" class="view">
+      <header><h1>Reminders</h1></header>
+      <div id="reminders-list" class="item-list"></div>
+      <button class="fab" id="btn-add-reminder">＋</button>
+
+      <div id="modal-add-reminder" class="modal hidden">
+        <div class="modal-box">
+          <h2>New Reminder</h2>
+          <input id="new-reminder-title" type="text" placeholder="Reminder title" class="modal-input">
+          <textarea id="new-reminder-body" placeholder="Details (optional)" class="modal-input" rows="2"></textarea>
+          <input id="new-reminder-at" type="datetime-local" class="modal-input">
+          <select id="new-reminder-recurrence" class="modal-input">
+            <option value="">No repeat</option>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
+          </select>
+          <div class="modal-actions">
+            <button class="btn-secondary" onclick="closeModal('modal-add-reminder')">Cancel</button>
+            <button class="btn-primary" id="btn-save-reminder">Set Reminder</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Notes -->
+    <section id="view-notes" class="view">
+      <header><h1>Notes</h1></header>
+      <input id="notes-search" type="search" placeholder="Search notes…" class="search-bar">
+      <div id="notes-list" class="item-list"></div>
+    </section>
+
+  </main>
+
+  <!-- ── Tab Bar ───────────────────────────────────────────────── -->
+  <nav class="tab-bar">
+    <button class="tab active" data-view="chat">
+      <span class="tab-icon">🎙️</span><span class="tab-label">Claude</span>
+    </button>
+    <button class="tab" data-view="tasks">
+      <span class="tab-icon">✅</span><span class="tab-label">Tasks</span>
+    </button>
+    <button class="tab" data-view="reminders">
+      <span class="tab-icon">🔔</span><span class="tab-label">Reminders</span>
+    </button>
+    <button class="tab" data-view="notes">
+      <span class="tab-icon">📝</span><span class="tab-label">Notes</span>
+    </button>
+  </nav>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
