@@ -103,6 +103,17 @@
       <div id="notes-list" class="item-list"></div>
     </section>
 
+    <!-- Ting Sensor -->
+    <section id="view-ting" class="view">
+      <header>
+        <h1>⚡ Ting</h1>
+        <button id="btn-ting-refresh" class="btn-icon" title="Refresh sensor data">↺</button>
+      </header>
+      <div id="ting-dashboard" class="item-list">
+        <div class="empty-state"><div class="empty-icon">⏳</div>Loading sensor data…</div>
+      </div>
+    </section>
+
   </main>
 
   <!-- ── Tab Bar ───────────────────────────────────────────────── -->
@@ -118,6 +129,9 @@
     </button>
     <button class="tab" data-view="notes">
       <span class="tab-icon">📝</span><span class="tab-label">Notes</span>
+    </button>
+    <button class="tab" data-view="ting">
+      <span class="tab-icon">⚡</span><span class="tab-label">Ting</span>
     </button>
   </nav>
 

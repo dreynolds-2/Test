@@ -15,6 +15,7 @@ document.querySelectorAll('.tab').forEach(tab => {
     if (view === 'tasks')     loadTasks();
     if (view === 'reminders') loadReminders();
     if (view === 'notes')     loadNotes();
+    if (view === 'ting')      loadTing();
   });
 });
 
@@ -469,6 +470,190 @@ if ('Notification' in window) {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/static/sw.js').catch(() => {});
 }
+
+// ── Ting sensor dashboard ─────────────────────────────────────────────────────
+
+async function loadTing(forceRefresh = false) {
+  const dash = el('ting-dashboard');
+  dash.innerHTML = '<div class="empty-state"><div class="empty-icon">⏳</div>Loading sensor data…</div>';
+  try {
+    const url = forceRefresh ? API + '/api/ting/refresh' : API + '/api/ting';
+    const method = forceRefresh ? 'POST' : 'GET';
+    const data = await fetch(url, { method }).then(r => r.json());
+    renderTing(data);
+  } catch (e) {
+    dash.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div>Could not load Ting data: ${escHtml(e.message)}</div>`;
+  }
+}
+
+function renderTing(d) {
+  const dash = el('ting-dashboard');
+  dash.innerHTML = '';
+
+  // ── Demo notice ──────────────────────────────────────────────────────────
+  if (d.demo) {
+    const notice = document.createElement('div');
+    notice.innerHTML = `<span class="ting-demo-badge">Demo data</span>
+      <p style="font-size:12px;color:var(--gray6);margin-top:4px">
+        Set <code>TING_EMAIL</code> &amp; <code>TING_PASSWORD</code> in <code>.env</code> for live readings.
+      </p>`;
+    dash.appendChild(notice);
+  }
+
+  if (d.fetch_error) {
+    const errCard = document.createElement('div');
+    errCard.className = 'ting-card';
+    errCard.style.borderLeft = '4px solid var(--orange)';
+    errCard.innerHTML = `<strong>⚠️ Fetch error</strong><br><span style="font-size:13px;color:var(--gray6)">${escHtml(d.fetch_error)}</span>`;
+    dash.appendChild(errCard);
+  }
+
+  // ── Status banner ────────────────────────────────────────────────────────
+  const statusCls = d.status === 'online' ? 'online' : d.status === 'offline' ? 'offline' : 'unknown';
+  const statusIcon = d.status === 'online' ? '🟢' : d.status === 'offline' ? '🔴' : '⚪';
+  const lastSeen = d.last_seen ? 'Last seen ' + formatDateTime(d.last_seen) : '';
+  const banner = document.createElement('div');
+  banner.className = `ting-status-banner ${statusCls}`;
+  banner.innerHTML = `
+    <div class="ting-status-dot"></div>
+    <div class="ting-status-info">
+      <div class="ting-status-label">${statusIcon} ${escHtml(d.device_name || 'Ting Sensor')} — ${capitalize(d.status)}</div>
+      ${lastSeen ? `<div class="ting-status-meta">${escHtml(lastSeen)}</div>` : ''}
+    </div>`;
+  dash.appendChild(banner);
+
+  // ── Safety score ─────────────────────────────────────────────────────────
+  const score = typeof d.safety_score === 'number' ? d.safety_score : null;
+  if (score !== null) {
+    const ringCls = score >= 90 ? 'excellent' : score >= 70 ? 'good' : score >= 50 ? 'moderate' : 'poor';
+    const ringLabel = score >= 90 ? 'Excellent' : score >= 70 ? 'Good' : score >= 50 ? 'Moderate' : 'Poor';
+    const scoreDesc = ringLabel + ' — your home electrical system looks ' + (score >= 70 ? 'healthy' : 'concerning');
+    const scoreCard = document.createElement('div');
+    scoreCard.className = 'ting-score-card';
+    scoreCard.innerHTML = `
+      <div class="ting-score-ring ${ringCls}">${score}</div>
+      <div>
+        <div class="ting-score-label">Safety Score</div>
+        <div class="ting-score-desc">${escHtml(scoreDesc)}</div>
+      </div>`;
+    dash.appendChild(scoreCard);
+  }
+
+  // ── Alerts ───────────────────────────────────────────────────────────────
+  const alerts = Array.isArray(d.alerts) ? d.alerts : [];
+  const heading = document.createElement('div');
+  heading.className = 'ting-section-heading';
+  heading.textContent = `Alerts (${alerts.length})`;
+  dash.appendChild(heading);
+
+  if (alerts.length === 0) {
+    const noAlerts = document.createElement('div');
+    noAlerts.className = 'ting-card';
+    noAlerts.innerHTML = '✅ No active alerts — all clear!';
+    dash.appendChild(noAlerts);
+  } else {
+    alerts.forEach(a => {
+      const icon = a.type === 'arc_fault' ? '⚡' : a.severity === 'critical' ? '🚨' : '⚠️';
+      const resolvedLabel = a.resolved ? ' · Resolved' : ' · Active';
+      const alertEl = document.createElement('div');
+      alertEl.className = `ting-alert severity-${a.severity || 'info'}${a.resolved ? ' resolved' : ''}`;
+      alertEl.innerHTML = `
+        <span class="ting-alert-icon">${icon}</span>
+        <div class="ting-alert-body">
+          <div class="ting-alert-msg">${escHtml(a.message)}</div>
+          <div class="ting-alert-meta">${capitalize(a.type.replace(/_/g, ' '))} · ${formatDateTime(a.timestamp)}${resolvedLabel}</div>
+        </div>`;
+      dash.appendChild(alertEl);
+    });
+  }
+
+  // ── Electrical stats ─────────────────────────────────────────────────────
+  const stats = d.electrical_stats || {};
+  const statsHeading = document.createElement('div');
+  statsHeading.className = 'ting-section-heading';
+  statsHeading.textContent = 'Electrical Stats';
+  dash.appendChild(statsHeading);
+
+  const grid = document.createElement('div');
+  grid.className = 'ting-stats-grid';
+
+  if (stats.voltage != null) {
+    grid.appendChild(makeStatCard(stats.voltage.toFixed(1), 'V', 'Voltage'));
+  }
+  if (stats.frequency != null) {
+    grid.appendChild(makeStatCard(stats.frequency.toFixed(2), 'Hz', 'Frequency'));
+  }
+  if (stats.noise_level != null) {
+    const noiseCard = document.createElement('div');
+    noiseCard.className = 'ting-stat-card';
+    noiseCard.innerHTML = `
+      <div class="ting-stat-value">
+        <span class="ting-noise ${stats.noise_level}">${capitalize(stats.noise_level)}</span>
+      </div>
+      <div class="ting-stat-label">Electrical Noise</div>`;
+    grid.appendChild(noiseCard);
+  }
+  if (stats.noise_db != null) {
+    grid.appendChild(makeStatCard(stats.noise_db.toFixed(1), 'dB', 'Noise Level'));
+  }
+  if (grid.children.length) dash.appendChild(grid);
+
+  // ── Device info ──────────────────────────────────────────────────────────
+  const infoHeading = document.createElement('div');
+  infoHeading.className = 'ting-section-heading';
+  infoHeading.textContent = 'Device Info';
+  dash.appendChild(infoHeading);
+
+  const infoCard = document.createElement('div');
+  infoCard.className = 'ting-card';
+  const infoRows = [
+    ['Location', d.location],
+    ['Model', d.model],
+    ['Firmware', d.firmware],
+  ].filter(([, v]) => v);
+  infoCard.innerHTML = `<ul class="ting-info-list">${
+    infoRows.map(([k, v]) => `<li><span class="info-key">${escHtml(k)}</span><span class="info-value">${escHtml(v)}</span></li>`).join('')
+  }</ul>`;
+  dash.appendChild(infoCard);
+
+  // ── Recent events ────────────────────────────────────────────────────────
+  const events = Array.isArray(d.recent_events) ? d.recent_events : [];
+  if (events.length) {
+    const eventsHeading = document.createElement('div');
+    eventsHeading.className = 'ting-section-heading';
+    eventsHeading.textContent = 'Recent Events';
+    dash.appendChild(eventsHeading);
+
+    const eventsCard = document.createElement('div');
+    eventsCard.className = 'ting-card';
+    eventsCard.innerHTML = events.map(ev => {
+      const icon = ev.type === 'check_in' ? '✅' : ev.type === 'arc_fault' ? '⚡' : '📋';
+      return `<div class="ting-event">
+        <span class="ting-event-icon">${icon}</span>
+        <div class="ting-event-body">
+          <div class="ting-event-note">${escHtml(ev.note)}</div>
+          <div class="ting-event-time">${formatDateTime(ev.timestamp)}</div>
+        </div>
+      </div>`;
+    }).join('');
+    dash.appendChild(eventsCard);
+  }
+}
+
+function makeStatCard(value, unit, label) {
+  const card = document.createElement('div');
+  card.className = 'ting-stat-card';
+  card.innerHTML = `
+    <div class="ting-stat-value">${escHtml(String(value))} <span class="ting-stat-unit">${escHtml(unit)}</span></div>
+    <div class="ting-stat-label">${escHtml(label)}</div>`;
+  return card;
+}
+
+function capitalize(str) {
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : '';
+}
+
+el('btn-ting-refresh').addEventListener('click', () => loadTing(true));
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function escHtml(str) {

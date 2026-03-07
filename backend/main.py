@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import database as db
+import ting as ting_sensor
 import voice
 from claude_agent import process_message
 
@@ -215,6 +216,21 @@ async def create_note(body: NoteCreate):
 async def delete_note(note_id: int):
     if not await db.delete_note(note_id):
         raise HTTPException(404, "Note not found")
+
+
+# ── Ting sensor ────────────────────────────────────────────────────────────────
+
+@app.get("/api/ting")
+async def get_ting():
+    """Return latest Ting electrical-safety sensor data."""
+    return await ting_sensor.get_sensor_data()
+
+
+@app.post("/api/ting/refresh", status_code=200)
+async def refresh_ting():
+    """Invalidate the sensor cache and return fresh data."""
+    ting_sensor.invalidate_cache()
+    return await ting_sensor.get_sensor_data()
 
 
 # ── Health ─────────────────────────────────────────────────────────────────────
